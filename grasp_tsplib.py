@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 ================================================================================
-PPGES – Programa de Pós-Graduação em Energia e Sociedade (UCFI/RJ)
+PPGES – Programa de Pós-Graduação em Energia e Sociedade (UFCI/RJ)
 Disciplina: Estratégias Computacionais para Tomada de Decisão — Avaliação 2
 Professor : Pedro Henrique Gonzalez Silva
 Grupo 2   : Beatriz Mazzini Marques

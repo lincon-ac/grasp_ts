@@ -1,13 +1,46 @@
-# Resolução do Problema do Caixeiro Viajante Assimétrico (ATSP) com GRASP e Busca Tabu (TS)
+<p align="center">
+  <img src="assets/logo-ufcirj.png" alt="Logo UFCI/RJ" height="92" />
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/logo-ppges.png" alt="Logo PPGES - Programa de Pós-Graduação em Energia e Sociedade" height="92" />
+</p>
 
-> **Programa:** PPGES – Programa de Pós-Graduação em Energia e Sociedade (UCFI/RJ)  
-> **Disciplina:** Estratégias Computacionais para Tomada de Decisão  
-> **Atividade:** Avaliação 2 — Grupo 2 (**GRASP** e **Busca Tabu / TS**)  
-> **Professor:** Prof. Dr. Pedro Henrique Gonzalez Silva  
-> **Autores (Grupo 2):**
-> - Beatriz Mazzini Marques
-> - Lincon Agrizzi Cangussu
-> - Marcus Vinícius Mariath Machado Nogueira
+<h1 align="center">Resolução do Problema do Caixeiro Viajante Assimétrico (ATSP) com GRASP e Busca Tabu (TS)</h1>
+
+<p align="center">
+  <strong>PPGES – Programa de Pós-Graduação em Energia e Sociedade (UFCI/RJ)</strong><br />
+  <em>Disciplina: Estratégias Computacionais para Tomada de Decisão — Avaliação 2 (Grupo 2)</em>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.10%2B-004A7C?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Benchmark-TSPLIB%2095%20(ATSP)-00796B?style=flat-square" alt="TSPLIB 95 ATSP" />
+  <img src="https://img.shields.io/badge/Meta--heurísticas-GRASP%20%26%20Busca%20Tabu-009688?style=flat-square" alt="GRASP e Busca Tabu" />
+  <img src="https://img.shields.io/badge/Experimentos-19%20Instâncias%20×%2030%20Seeds-1B5E20?style=flat-square" alt="19 Instâncias x 30 Seeds" />
+</p>
+
+---
+
+### Identificação Institucional
+
+| Campo | Informação |
+| :--- | :--- |
+| **Instituição** | Universidade Federal de Ciência e Inovação do Rio de Janeiro (**UFCI/RJ**) |
+| **Programa de Mestrado** | **PPGES** – Programa de Pós-Graduação em Energia e Sociedade (UFCI/RJ) |
+| **Disciplina** | Estratégias Computacionais para Tomada de Decisão |
+| **Avaliação** | Avaliação 2 — Grupo 2 (**GRASP** e **Busca Tabu / TS**) |
+| **Professor Responsável** | Prof. Dr. Pedro Henrique Gonzalez Silva |
+| **Discentes (Grupo 2)** | Beatriz Mazzini Marques • Lincon Agrizzi Cangussu • Marcus Vinícius Mariath Machado Nogueira |
+
+<p align="center">
+  <a href="#1-resumo-e-objetivo">Resumo</a> •
+  <a href="#2-fundamentação-teórica-do-problema-atsp">Fundamentação</a> •
+  <a href="#3-metodologia-e-estratégias-de-resolução">GRASP & TS</a> •
+  <a href="#4-protocolo-experimental-e-métricas-avaliadas">Protocolo</a> •
+  <a href="#5-resultados-experimentais-30-seeds-por-instância">Resultados</a> •
+  <a href="#6-análise-comparativa-crítica">Análise</a> •
+  <a href="#8-como-executar-o-código-guia-prático">Como Executar</a> •
+  <a href="#9-referências">Referências</a>
+</p>
 
 ---
 
@@ -260,6 +293,9 @@ Os dados brutos consolidados também estão disponíveis em formato tabular CSV 
 ```text
 grasp_ts/
 ├── README.md                           # Documentação acadêmica completa e resultados
+├── assets/                             # Identidade visual institucional (UFCI/RJ e PPGES)
+│   ├── logo-ufcirj.png                 # Logo oficial da UFCI/RJ
+│   └── logo-ppges.png                  # Logo oficial do PPGES
 ├── grasp_tsplib.py                     # Implementação completa da meta-heurística GRASP
 ├── tabu_search_tsplib.py               # Implementação completa da meta-heurística Busca Tabu (TS)
 ├── ALL_atsp.tar                        # Pacote original oficial de instâncias ATSP (TSPLIB 95)
@@ -328,3 +364,15 @@ python tabu_search_tsplib.py instancias_atsp/ft70.atsp --iter 350 --seed 1
 ## 9. Referências
 
 - **REINELT, G.** *TSPLIB 95*. Institut für Angewandte Mathematik, Universität Heidelberg, 1995. Disponível em: <https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/>.
+
+---
+
+<p align="center">
+  <img src="assets/logo-ufcirj.png" alt="UFCI/RJ" height="42" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/logo-ppges.png" alt="PPGES" height="42" />
+</p>
+<p align="center">
+  <sub><strong>PPGES – Programa de Pós-Graduação em Energia e Sociedade (UFCI/RJ)</strong><br />
+  Estratégias Computacionais para Tomada de Decisão • Avaliação 2 • Grupo 2</sub>
+</p>

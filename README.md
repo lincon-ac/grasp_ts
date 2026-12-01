@@ -35,7 +35,7 @@
   <a href="#1-resumo-e-objetivo">Resumo</a> •
   <a href="#2-o-problema-atsp-e-as-instâncias">Problema (ATSP)</a> •
   <a href="#3-como-cada-estratégia-foi-implementada-guia-didático">Guia Didático</a> •
-  <a href="#4-protocolo-experimental">Protocolo</a> •
+  <a href="#roteiro-simples-para-apresentação-5-passos">Roteiro de Apresentação</a> •
   <a href="#5-resultados-experimentais-30-seeds-por-instância">Resultados</a> •
   <a href="#6-análise-comparativa-crítica">Análise</a> •
   <a href="#8-como-executar-o-código">Como Executar</a> •
@@ -114,6 +114,18 @@ Diferente do GRASP, a **Busca Tabu (TS)** parte de **uma solução inicial** (`s
 2. **Lista Tabu (Memória de Curto Prazo):** os arcos direcionados removidos no movimento aplicado ficam **proibidos de retornar** por `tenure` iterações (sorteado dinamicamente em $[0{,}75\,\bar{t},\; 1{,}25\,\bar{t}]$), impedindo a busca de voltar imediatamente ao estado anterior (ciclagem).
 3. **Critério de Aspiração:** se um movimento estiver marcado como tabu, mas gerar um custo estritamente menor que o **melhor custo global já encontrado** (`custo_atual + delta < melhor_custo`), a restrição tabu é ignorada e o movimento é aceito.
 4. **Diversificação (Memória de Longo Prazo):** se a busca ficar `limite_estagnacao` iterações sem melhorar o melhor global, aplica um **Double-Bridge Direcionado** (`perturbar_double_bridge`) a partir da melhor solução conhecida, limpa a lista tabu e explora uma nova região do espaço de busca.
+
+---
+
+### Roteiro Simples para Apresentação (5 passos)
+
+Para apresentar o trabalho em sala de forma clara e objetiva (~8 a 10 minutos):
+
+1. **Contextualizar o ATSP (1 min):** explicar que as distâncias são assimétricas ($c_{ij} \neq c_{ji}$), mostrar que todas as 19 instâncias vêm de `ALL_atsp.tar` (TSPLIB 95, até 443 cidades) e justificar por que movimentos que preservam a direção dos arcos (`Or-opt`, `Swap` e `3-opt` direcionado) substituem o `2-opt` clássico.
+2. **Explicar o GRASP abrindo `grasp.py` (2 min):** mostrar o fluxo em 3 funções: `construcao_rcl` (parâmetro $\alpha$ e formação da RCL), `busca_local` (refinamento direcionado) e `executar_grasp` (laço *multi-start* que guarda o melhor global).
+3. **Explicar a Busca Tabu abrindo `tabu_search.py` (2 min):** mostrar em `executar_busca_tabu` a diferença fundamental em relação ao GRASP (trajetória única com aceitação de piora $\Delta > 0$), apontando os 4 blocos comentados: vizinhanças, **Lista Tabu** de arcos (`tenure`), **Critério de Aspiração** e **Diversificação** (`perturbar_double_bridge`).
+4. **Demonstração ao vivo no terminal (1 min):** executar os dois comandos rápidos da [Seção 8](#8-como-executar-o-código) (`p43.atsp` e `rbg443.atsp`), que rodam em menos de 4 segundos e exibem custo, ótimo e gap na hora.
+5. **Comparar os resultados das 30 seeds e concluir (2 min):** usar a [Tabela 3](#tabela-3--síntese-comparativa-direta-grasp--busca-tabu) para destacar o *trade-off* encontrado — **GRASP** foi mais consistente (**Gap médio 1,51%** e menor desvio padrão), enquanto a **Busca Tabu** foi **3,6× mais rápida** (**1,35 s** vs. **4,84 s**) e obteve melhor solução em 5 instâncias, chegando a **0,04% do ótimo** na maior instância (`rbg443`).
 
 ---
 

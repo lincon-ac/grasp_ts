@@ -392,17 +392,17 @@ def rodar_experimento(pasta: Path, num_seeds: int, max_iter: int | None, alfa: f
         n = regs[0][0]
         custos = [r[1] for r in regs]
         tempos = [r[2] for r in regs]
-        otimo = OTIMOS_TSPLIB[nome]
+        otimo = OTIMOS_TSPLIB.get(nome)
         melhor = min(custos)
         media = statistics.mean(custos)
         desvio = statistics.stdev(custos) if len(custos) > 1 else 0.0
         t_med = statistics.mean(tempos)
         t_dp = statistics.stdev(tempos) if len(tempos) > 1 else 0.0
         linhas.append({
-            "metodo": "GRASP", "instancia": nome, "dimensao": n, "otimo": otimo,
+            "metodo": "GRASP", "instancia": nome, "dimensao": n, "otimo": otimo or 0,
             "melhor": melhor, "media": media, "desvio": desvio,
-            "gap_melhor": (melhor - otimo) / otimo * 100.0,
-            "gap_medio": (media - otimo) / otimo * 100.0,
+            "gap_melhor": ((melhor - otimo) / otimo * 100.0) if otimo else 0.0,
+            "gap_medio": ((media - otimo) / otimo * 100.0) if otimo else 0.0,
             "tempo_medio": t_med, "tempo_desvio": t_dp,
         })
 

@@ -33,12 +33,12 @@
 
 <p align="center">
   <a href="#1-resumo-e-objetivo">Resumo</a> •
-  <a href="#2-fundamentação-teórica-do-problema-atsp">Fundamentação</a> •
-  <a href="#3-metodologia-e-estratégias-de-resolução">GRASP & TS</a> •
-  <a href="#4-protocolo-experimental-e-métricas-avaliadas">Protocolo</a> •
+  <a href="#2-o-problema-atsp-e-as-instâncias">Problema (ATSP)</a> •
+  <a href="#3-como-cada-estratégia-foi-implementada-guia-didático">Guia Didático</a> •
+  <a href="#4-protocolo-experimental">Protocolo</a> •
   <a href="#5-resultados-experimentais-30-seeds-por-instância">Resultados</a> •
   <a href="#6-análise-comparativa-crítica">Análise</a> •
-  <a href="#8-como-executar-o-código-guia-prático">Como Executar</a> •
+  <a href="#8-como-executar-o-código">Como Executar</a> •
   <a href="#9-referências">Referências</a>
 </p>
 
@@ -46,199 +46,145 @@
 
 ## 1. Resumo e Objetivo
 
-Este repositório apresenta a implementação, fundamentação teórica e avaliação experimental comparativa de duas meta-heurísticas clássicas de otimização combinatória — **GRASP** (*Greedy Randomized Adaptive Search Procedure*) e **Busca Tabu** (*Tabu Search* — **TS**) — aplicadas ao **Problema do Caixeiro Viajante Assimétrico** (*Asymmetric Traveling Salesman Problem* — **ATSP**).
+Este trabalho implementa e compara duas meta-heurísticas clássicas para resolver o **Problema do Caixeiro Viajante Assimétrico (ATSP)** sobre **todas as 19 instâncias oficiais** da biblioteca **TSPLIB 95** (`ALL_atsp.tar`):
 
-Os experimentos foram conduzidos sobre **todas as 19 instâncias oficiais** contidas no pacote `ALL_atsp.tar` da biblioteca **TSPLIB 95** (Gerhard Reinelt, Universität Heidelberg), respeitando integralmente o formato de entrada e os valores ótimos de referência documentados em `Documentation.pdf` (Seção 3.3, Tabela 2). Conforme o protocolo experimental exigido, cada algoritmo foi executado **30 vezes independentes (30 sementes aleatórias: `seed = 1, 2, ..., 30`)** por instância, totalizando **1.140 execuções** (570 para GRASP e 570 para TS).
+- **`grasp.py`** — **GRASP** (*Greedy Randomized Adaptive Search Procedure* — Procedimento de Busca Gulosa, Aleatorizada e Adaptativa).
+- **`tabu_search.py`** — **TS** (*Tabu Search* — Busca Tabu).
+
+Cada algoritmo foi separado em um arquivo Python independente, enxuto e organizado em **5 etapas numeradas (`ETAPA 1` a `ETAPA 5`)** para facilitar tanto a reprodução experimental (**30 seeds por instância = 1.140 execuções totais**) quanto a apresentação didática do código em sala.
 
 ---
 
-## 2. Fundamentação Teórica do Problema (ATSP)
+## 2. O Problema (ATSP) e as Instâncias
 
-Seja um grafo direcionado completo $G = (V, A)$, onde $V = \{1, 2, \dots, n\}$ representa o conjunto de $n$ cidades (vértices) e $A = \{(i, j) \mid i, j \in V,\; i \neq j\}$ o conjunto de arcos direcionados com custos inteiros não negativos $c_{ij} \in \mathbb{Z}_{\ge 0}$, em que, em geral, $c_{ij} \neq c_{ji}$ (assimetria).
-
-O objetivo do **ATSP** é encontrar um ciclo hamiltoniano direcionado de custo total mínimo que visite cada vértice exatamente uma vez e retorne à origem. Na formulação clássica de Programação Linear Inteira (Miller–Tucker–Zemlin / Dantzig–Fulkerson–Johnson):
+No **ATSP**, dado um grafo direcionado completo $G = (V, A)$ com $n$ cidades e matriz de custos $D = [c_{ij}]$ assimétrica ($c_{ij} \neq c_{ji}$), busca-se o ciclo hamiltoniano direcionado de menor custo total:
 
 $$\min \; Z = \sum_{i=1}^{n} \sum_{\substack{j=1 \\ j \neq i}}^{n} c_{ij}\, x_{ij}$$
 
-sujeito a:
+sujeito a exatamente um arco de saída por cidade ($\sum_{j \neq i} x_{ij} = 1$), um arco de entrada por cidade ($\sum_{i \neq j} x_{ij} = 1$), eliminação de subciclos e $x_{ij} \in \{0, 1\}$.
 
-$$\sum_{\substack{j=1 \\ j \neq i}}^{n} x_{ij} = 1, \quad \forall i \in V \qquad \text{(exatamente um arco de saída por nó)}$$
+### Por que o ATSP exige operadores específicos?
 
-$$\sum_{\substack{i=1 \\ i \neq j}}^{n} x_{ij} = 1, \quad \forall j \in V \qquad \text{(exatamente um arco de entrada por nó)}$$
+Todas as 19 instâncias de `ALL_atsp.tar` (de $n = 17$ em `br17` até $n = 443$ em `rbg443`) estão no formato `FULL_MATRIX` (`Documentation.pdf`, Seção 3.3). Três características orientaram o desenho dos códigos:
 
-$$\sum_{i \in S} \sum_{j \in S} x_{ij} \le |S| - 1, \quad \forall S \subsetneq V,\; 2 \le |S| \le n - 1 \qquad \text{(eliminação de subciclos)}$$
-
-$$x_{ij} \in \{0, 1\}, \quad \forall (i, j) \in A$$
-
-Como o ATSP pertence à classe **NP-Difícil**, o número de ciclos direcionados possíveis cresce como $(n-1)!$, tornando abordagens exatas computacionalmente custosas em instâncias de médio e grande porte e motivando o emprego de **meta-heurísticas** para apoio computacional à tomada de decisão.
-
-### Particularidades Estruturais das Instâncias ATSP da TSPLIB 95
-
-Todas as 19 instâncias de `ALL_atsp.tar` utilizam `TYPE: ATSP`, `EDGE_WEIGHT_TYPE: EXPLICIT` e `EDGE_WEIGHT_FORMAT: FULL_MATRIX` (`Documentation.pdf`, Seções 1.1.7 e 3.3). Na inspeção das matrizes de custo, destacam-se três desafios algorítmicos relevantes que orientaram o projeto das nossas heurísticas:
-
-1. **Inviabilidade de movimentos que invertem subcaminhos (`2-opt` clássico):** no TSP simétrico, inverter um trecho do ciclo altera apenas 2 arestas; no ATSP, a inversão altera a orientação de **todos os arcos internos** do segmento invertido, frequentemente degradando drasticamente a solução.
-2. **Arcos artificiais / proibidos de magnitude extrema:** instâncias como `ftv33`–`ftv170`, `ft53`, `ft70`, `kro124p`, `ry48p` e `br17` apresentam entradas de penalização elevada (`9999`, `9999999` ou `100000000`), exigindo cuidado no cálculo do limiar da Lista Restrita de Candidatos (RCL).
-3. **Alta degenerescência (muitos empates de custo zero):** as instâncias industriais de guindaste empilhador (*stacker crane*, `rbg323`, `rbg358`, `rbg403` e `rbg443`, com até 443 nós) possuem custos inteiros concentrados em $[0, 33]$, demandando desempate aleatorizado e estruturas de vizinhança eficientes com listas de candidatos.
+1. **Evitar inversão de subcaminhos:** no ATSP, o movimento `2-opt` tradicional inverte a direção de todos os arcos de um segmento, o que frequentemente destrói a solução. Por isso, ambos os algoritmos usam apenas movimentos **preservadores de orientação** com cálculo de variação de custo ($\Delta$) em **$O(1)$**:
+   - **`Or-opt`:** realoca 1 ou 2 nós mantendo sua direção (`a -> [b..c] -> d` e `u -> v` $\Rightarrow$ `a -> d` e `u -> [b..c] -> v`);
+   - **`Swap`:** troca a posição de 2 nós;
+   - **`3-opt` Direcionado:** corta 3 arcos `(a,b), (c,d), (e,f)` e religa como `(a,d), (e,b), (c,f)`, trocando dois blocos sem inverter nenhum arco.
+2. **Proteção contra arcos proibidos:** instâncias como `ftv*`, `ft*`, `kro124p` e `ry48p` contêm pesos artificiais muito altos (`9999999` / `10^8`); o código filtra esses valores antes de montar a RCL.
+3. **Listas de candidatos (`cand_out` / `cand_in`):** pré-ordenar os vizinhos mais baratos de cada cidade torna a busca rápida mesmo para $n = 443$.
 
 ---
 
-## 3. Metodologia e Estratégias de Resolução
+## 3. Como Cada Estratégia Foi Implementada (Guia Didático)
 
-Cada estratégia foi implementada em um arquivo Python independente e autocontido, utilizando exclusivamente a biblioteca padrão do Python (`Python 3.10+`), sem necessidade de dependências externas:
+A tabela abaixo funciona como um **mapa direto para explicar os códigos na apresentação**:
 
-- **`grasp_tsplib.py`** — Estratégia **GRASP**
-- **`tabu_search_tsplib.py`** — Estratégia **Busca Tabu (TS)**
-
-### Operadores Direcionados e Pré-processamento Comum
-
-Para explorar eficientemente matrizes assimétricas de até $n = 443$ cidades, ambas as implementações pré-computam listas de candidatos direcionados — os $L$ vizinhos de saída mais baratos (`cand_out`) e os $L$ vizinhos de entrada mais baratos (`cand_in`) de cada vértice — e operam sobre movimentos **preservadores de orientação** com avaliação incremental de custo ($\Delta$) em tempo **$O(1)$**:
-
-| Operador | Descrição | Arcos alterados | Complexidade do $\Delta$ |
-| :--- | :--- | :---: | :---: |
-| **`Or-opt(1)`** | Realoca 1 nó para outra posição do ciclo sem inverter nenhum trecho | 3 arcos | $O(1)$ |
-| **`Or-opt(2)` / `Or-opt(3)`** | Realoca uma cadeia contígua de 2 ou 3 nós mantendo sua orientação | 3 arcos | $O(1)$ |
-| **`Swap`** | Troca a posição de dois nós no ciclo | 3 ou 4 arcos | $O(1)$ |
-| **`3-opt` Direcionado** | Corta 3 arcos $(a,b),(c,d),(e,f)$ e reconecta $(a,d),(e,b),(c,f)$, permutando dois segmentos **sem inversão** | 3 arcos | $O(1)$ |
+| Etapa no Código | `grasp.py` (GRASP) | `tabu_search.py` (Busca Tabu / TS) |
+| :--- | :--- | :--- |
+| **ETAPA 1** | `ler_instancia_atsp` + `custo_ciclo` — lê a matriz $n \times n$ do arquivo `.atsp` | `ler_instancia_atsp` + `custo_ciclo` — lê a matriz $n \times n$ do arquivo `.atsp` |
+| **ETAPA 2** | `preparar_candidatos` — pré-ordena vizinhos de saída e entrada | `preparar_candidatos` + `solucao_inicial_gulosa` — gera rota inicial dependente da `seed` |
+| **ETAPA 3** | `construcao_rcl` — **Fase 1:** constrói rota gulosa aleatorizada com **RCL** ($\alpha$) | `perturbar_double_bridge` — diversificação em 4 segmentos sem inverter arcos |
+| **ETAPA 4** | `busca_local` (`_or_opt`, `_swap`, `_3opt_direcionado`) — **Fase 2:** refina até ótimo local | `executar_busca_tabu` — vizinhanças + **Lista Tabu** + **Aspiração** + **Diversificação** |
+| **ETAPA 5** | `executar_grasp` + `rodar_experimento` — laço *multi-start* e coleta das 30 seeds | `rodar_experimento` — coleta das 30 seeds, métricas estatísticas e CSV |
 
 ---
 
-### 3.1 Estratégia 1 — GRASP (`grasp_tsplib.py`)
+### 3.1 GRASP (`grasp.py`) — Ideia em 3 Passos
 
-O **GRASP** (*Greedy Randomized Adaptive Search Procedure*, Feo & Resende, 1995) é uma meta-heurística *multi-start* que intercala, a cada iteração, uma **fase construtiva gulosa aleatorizada adaptativa** e uma **fase de busca local**:
+O **GRASP** é uma meta-heurística ***multi-start*** (várias partidas independentes dentro de cada execução). Em cada iteração:
 
-```text
-Algoritmo GRASP_ATSP(instância, max_iter, alfa, seed):
-  melhor_global ← ∅ ; melhor_custo ← +∞
-  Para it = 1 até max_iter faça:
-    1. Define alfa_it (variação reativa leve em torno de alfa)
-    2. Fase Construtiva (alternando entre iterações ímpares e pares):
-         - Ímpares: Vizinho Mais Próximo com RCL (NN-RCL)
-         - Pares  : Inserção Aleatória Mais Barata com RCL
-    3. Fase de Busca Local (VND Direcionado):
-         Aplica sequencialmente Or-opt(1) → Or-opt(2) → Swap → Or-opt(3) → 3-opt Direcionado
-         até atingir um ótimo local simultâneo nas 5 vizinhanças.
-    4. Se custo(solução) < melhor_custo então:
-         melhor_global ← solução ; melhor_custo ← custo(solução)
-  Retorne melhor_global, melhor_custo
-```
-
-**Destaques da implementação:**
-- **Construção da RCL protegida contra arcos artificiais:** sobre o conjunto dos melhores candidatos não visitados, valores extremos/proibidos (ex.: `10^8`) são filtrados antes de aplicar o limiar clássico $\text{limiar} = c_{\min} + \alpha \cdot (c_{\max} - c_{\min})$, evitando que a RCL degenere em seleção puramente aleatória.
-- **Alternância construtiva:** combinar *Vizinho Mais Próximo RCL* (foco local na saída) com *Inserção Aleatória Mais Barata RCL* (visão estrutural do ciclo parcial) amplia a diversidade de bacias de atração entregues ao VND.
-- **Calibração utilizada nos experimentos:** $\alpha = 0{,}25$; `max_iter = 50` ($n \le 80$), `30` ($80 < n \le 200$) e `15` ($n > 200$).
+1. **Construção Gulosa Aleatorizada (`construcao_rcl`):**
+   - Parte de uma cidade sorteada e, a cada passo, avalia os melhores vizinhos não visitados (`c_min` a `c_max`).
+   - Monta a **Lista Restrita de Candidatos (RCL)** com o parâmetro $\alpha \in [0, 1]$:
+     $$\text{limiar} = c_{\min} + \alpha \cdot (c_{\max} - c_{\min}), \qquad \text{RCL} = \{v \mid c(v) \le \text{limiar}\}$$
+   - Sorteia um nó da RCL ($\alpha = 0$ equivale ao Vizinho Mais Próximo puramente guloso; valores intermediários equilibram qualidade e diversidade).
+2. **Busca Local Direcionada (`busca_local`):**
+   - Aplica sequencialmente **`Or-opt(1)` $\to$ `Or-opt(2)` $\to$ `Swap` $\to$ `3-opt` Direcionado** até não existir movimento de melhora (ótimo local).
+3. **Atualização Global (`executar_grasp`):**
+   - Guarda a melhor rota encontrada ao longo de `max_iter` iterações (`45` para $n \le 80$, `25` para $80 < n \le 200$ e `15` para $n > 200$, com $\alpha = 0{,}25$).
 
 ---
 
-### 3.2 Estratégia 2 — Busca Tabu / TS (`tabu_search_tsplib.py`)
+### 3.2 Busca Tabu (`tabu_search.py`) — Ideia em 4 Pilares
 
-A **Busca Tabu** (*Tabu Search*, Glover, 1989; Taillard, 1991) é uma meta-heurística de trajetória que escapa de ótimos locais permitindo movimentos de piora controlada e empregando **estruturas de memória adaptativa** para evitar ciclos e diversificar a exploração:
+Diferente do GRASP, a **Busca Tabu (TS)** parte de **uma solução inicial** (`solucao_inicial_gulosa`) e percorre uma **trajetória contínua** de `max_iter` iterações (`320` para $n \le 80$, `260` para $80 < n \le 200$ e `180` para $n > 200$) guiada por 4 mecanismos explícitos em `executar_busca_tabu`:
 
-```text
-Algoritmo BuscaTabu_ATSP(instância, max_iter, tenure, seed):
-  atual ← VizinhoMaisProximo_Seed(instância, seed)
-  melhor_global ← atual ; lista_tabu ← ∅ ; sem_melhora ← 0
-  Para it = 1 até max_iter faça:
-    1. Explora vizinhanças direcionadas: Or-opt(1), Or-opt(2), Swap
-       (e 3-opt Direcionado para intensificação quando não há melhora estrita).
-    2. Seleciona o MELHOR movimento admissível (mesmo com delta > 0):
-         - Movimento é tabu se reintroduz arco direcionado (u,v) ainda ativo na lista_tabu.
-         - Critério de Aspiração: aceita movimento tabu se custo_atual + delta < melhor_custo.
-    3. Aplica o movimento e insere os arcos removidos na lista_tabu com
-       Robust Tabu Tenure aleatório no intervalo [t_min, t_max].
-    4. Se custo_atual < melhor_custo então:
-         melhor_global ← atual ; melhor_custo ← custo_atual ; sem_melhora ← 0
-       Senão:
-         sem_melhora ← sem_melhora + 1
-         Se sem_melhora ≥ limite_estagnacao então (Diversificação):
-           atual ← DoubleBridgeDirecionado(melhor_global)
-           lista_tabu ← ∅ ; sem_melhora ← 0
-  Retorne melhor_global, melhor_custo
-```
-
-**Destaques da implementação:**
-- **Solução inicial dependente da semente (`seed`):** sorteia o nó de partida e realiza desempate aleatório entre arcos de mesmo custo mínimo, garantindo trajetórias estatisticamente independentes nas 30 execuções.
-- **Memória de Curto Prazo (*Robust Tabu Tenure*):** armazena os **arcos direcionados removidos** na tabela tabu por um horizonte dinâmico sorteado em $[0{,}75\,\bar{t},\; 1{,}25\,\bar{t}]$, reduzindo drasticamente a chance de ciclagem.
-- **Critério de Aspiração:** sobrescreve o status tabu sempre que um movimento conduz a um novo recorde global.
-- **Memória de Longo Prazo / Diversificação:** após `limite_estagnacao` iterações sem melhora global, executa um **Double-Bridge Direcionado** (`[A][B][C][D]` $\to$ `[A][D][C][B]` ou `[A][C][B][D]`), que perturba a estrutura global preservando 100% da orientação interna dos quatro segmentos.
-- **Calibração utilizada nos experimentos:** `max_iter = 350` ($n \le 80$), `280` ($80 < n \le 200$) e `180` ($n > 200$); *tenure* base automático $\bar{t} = \text{clip}(\lfloor 0{,}25n \rfloor + 5,\; 7,\; 28)$.
+1. **Aceitação de piora controlada:** em cada iteração, explora `Or-opt(1)`, `Swap` (e `3-opt` direcionado quando não há ganho estrito) e escolhe o **melhor vizinho admissível**, mesmo que piore momentaneamente o custo ($\Delta > 0$) — é isso que permite sair de ótimos locais.
+2. **Lista Tabu (Memória de Curto Prazo):** os arcos direcionados removidos no movimento aplicado ficam **proibidos de retornar** por `tenure` iterações (sorteado dinamicamente em $[0{,}75\,\bar{t},\; 1{,}25\,\bar{t}]$), impedindo a busca de voltar imediatamente ao estado anterior (ciclagem).
+3. **Critério de Aspiração:** se um movimento estiver marcado como tabu, mas gerar um custo estritamente menor que o **melhor custo global já encontrado** (`custo_atual + delta < melhor_custo`), a restrição tabu é ignorada e o movimento é aceito.
+4. **Diversificação (Memória de Longo Prazo):** se a busca ficar `limite_estagnacao` iterações sem melhorar o melhor global, aplica um **Double-Bridge Direcionado** (`perturbar_double_bridge`) a partir da melhor solução conhecida, limpa a lista tabu e explora uma nova região do espaço de busca.
 
 ---
 
-## 4. Protocolo Experimental e Métricas Avaliadas
+## 4. Protocolo Experimental
 
-- **Conjunto de teste:** todas as **19 instâncias** de `ALL_atsp.tar` (de $n = 17$ até $n = 443$ cidades).
-- **Replicações:** **30 execuções independentes** (`seed = 1, 2, ..., 30`) por método e por instância.
-- **Ambiente de execução:** Python 3.12 (Windows, CPU 12 threads, `--workers 6` com medição individual de tempo por execução via `time.perf_counter()`).
-- **Fórmulas das métricas reportadas:**
-  - **Melhor:** $f_{\min} = \min_{s \in \{1..30\}} f_s$
-  - **Média:** $\bar{f} = \frac{1}{30} \sum_{s=1}^{30} f_s$
-  - **Desvio Padrão (amostral):** $\sigma_f = \sqrt{\frac{1}{29} \sum_{s=1}^{30} (f_s - \bar{f})^2}$ (analogamente para $\bar{t}$ e $\sigma_t$ do tempo)
-  - **Gap da Melhor Solução (%):**
-    $$\text{Gap (\%)} = \frac{f_{\min} - f^*}{f^*} \times 100$$
-  - **Gap Médio (%):**
-    $$\text{Gap Médio (\%)} = \frac{\bar{f} - f^*}{f^*} \times 100$$
-    onde $f^*$ é o valor ótimo comprovado da Tabela 2 de `Documentation.pdf`.
+- **Instâncias avaliadas:** todas as **19 instâncias** de `ALL_atsp.tar`.
+- **Replicações:** **30 execuções independentes** (`seed = 1, 2, ..., 30`) por método e por instância (**1.140 execuções totais**).
+- **Métricas coletadas por método e por instância:**
+  - **Melhor:** $f_{\min} = \min_{s=1..30} f_s$
+  - **Média ($\bar{f}$) e Desvio Padrão ($\sigma_f$):** média e desvio padrão amostral das 30 soluções
+  - **Gap (%):** $\frac{f_{\min} - f^*}{f^*} \times 100$ (em relação ao ótimo oficial $f^*$ da Tabela 2 de `Documentation.pdf`)
+  - **Gap Médio (%):** $\frac{\bar{f} - f^*}{f^*} \times 100$
+  - **Tempo Médio (s) e Desvio Padrão do Tempo (s):** medidos individualmente por seed via `time.perf_counter()`
 
 ---
 
 ## 5. Resultados Experimentais (30 Seeds por Instância)
 
-Os dados brutos consolidados também estão disponíveis em formato tabular CSV na raiz do repositório:
-- `resultados_grasp.csv`
-- `resultados_ts.csv`
-- `resultados_comparativo_grasp_ts.csv`
+Os resultados completos também estão exportados em CSV na raiz do repositório (`resultados_grasp.csv`, `resultados_ts.csv` e `resultados_comparativo_grasp_ts.csv`).
 
-### Tabela 1 — Resultados do Método GRASP (30 seeds por instância)
+### Tabela 1 — Resultados do GRASP (`grasp.py` — 30 seeds por instância)
 
 | Instância | $n$ | Ótimo ($f^*$) | Melhor | Média | Desv. Padrão | Gap (%) | Gap Médio (%) | Tempo Médio (s) | Desv. Tempo (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `br17` | 17 | 39 | **39** | 39,00 | 0,00 | **0,00** | 0,00 | 0,0024 | 0,0008 |
-| `ftv33` | 34 | 1286 | **1286** | 1289,77 | 10,79 | **0,00** | 0,29 | 0,2420 | 0,1803 |
-| `ftv35` | 36 | 1473 | **1473** | 1482,90 | 7,06 | **0,00** | 0,67 | 0,5889 | 0,1148 |
-| `ftv38` | 39 | 1530 | **1530** | 1538,93 | 9,61 | **0,00** | 0,58 | 0,7098 | 0,1580 |
-| `p43` | 43 | 5620 | **5620** | 5620,80 | 0,48 | **0,00** | 0,01 | 0,9449 | 0,3554 |
-| `ftv44` | 45 | 1613 | **1613** | 1636,70 | 16,26 | **0,00** | 1,47 | 1,0733 | 0,1956 |
-| `ftv47` | 48 | 1776 | **1776** | 1779,43 | 3,73 | **0,00** | 0,19 | 1,0912 | 0,4474 |
-| `ry48p` | 48 | 14422 | **14422** | 14562,90 | 71,12 | **0,00** | 0,98 | 1,4504 | 0,3239 |
-| `ft53` | 53 | 6905 | 6915 | 6981,23 | 39,71 | 0,14 | 1,10 | 2,9386 | 0,4170 |
-| `ftv55` | 56 | 1608 | **1608** | 1631,53 | 14,90 | **0,00** | 1,46 | 2,0571 | 0,4561 |
-| `ftv64` | 65 | 1839 | 1850 | 1866,50 | 11,02 | 0,60 | 1,50 | 3,0264 | 0,2497 |
-| `ft70` | 70 | 38673 | 38721 | 38934,23 | 92,16 | 0,12 | 0,68 | 5,6273 | 0,1762 |
-| `ftv70` | 71 | 1950 | 1968 | 1985,20 | 9,24 | 0,92 | 1,81 | 3,7991 | 0,1133 |
-| `kro124p` | 100 | 36230 | 36456 | 37026,90 | 286,77 | 0,62 | 2,20 | 4,0959 | 0,2020 |
-| `ftv170` | 171 | 2755 | 2831 | 2959,27 | 49,92 | 2,76 | 7,41 | 7,0652 | 0,3237 |
-| `rbg323` | 323 | 1326 | 1333 | 1340,83 | 2,95 | 0,53 | 1,12 | 17,7262 | 0,8112 |
-| `rbg358` | 358 | 1163 | 1173 | 1181,27 | 3,91 | 0,86 | 1,57 | 21,0088 | 0,6640 |
-| `rbg403` | 403 | 2465 | 2466 | 2468,67 | 1,21 | 0,04 | 0,15 | 18,7104 | 0,8591 |
-| `rbg443` | 443 | 2720 | **2720** | 2723,63 | 2,03 | **0,00** | 0,13 | 22,0676 | 2,6523 |
-| **MÉDIA GERAL** | — | — | — | — | — | **0,35** | **1,23** | **6,0119** | — |
+| `br17` | 17 | 39 | **39** | 39,00 | 0,00 | **0,00** | 0,00 | 0,0021 | 0,0005 |
+| `ftv33` | 34 | 1286 | **1286** | 1299,23 | 17,73 | **0,00** | 1,03 | 0,3430 | 0,1592 |
+| `ftv35` | 36 | 1473 | **1473** | 1480,43 | 7,37 | **0,00** | 0,50 | 0,4938 | 0,1239 |
+| `ftv38` | 39 | 1530 | **1530** | 1541,57 | 11,76 | **0,00** | 0,76 | 0,6036 | 0,1383 |
+| `p43` | 43 | 5620 | **5620** | 5621,17 | 0,75 | **0,00** | 0,02 | 0,8583 | 0,1684 |
+| `ftv44` | 45 | 1613 | 1623 | 1640,73 | 13,15 | 0,62 | 1,72 | 0,9480 | 0,0583 |
+| `ftv47` | 48 | 1776 | **1776** | 1779,37 | 5,51 | **0,00** | 0,19 | 0,8187 | 0,4693 |
+| `ry48p` | 48 | 14422 | **14422** | 14552,00 | 69,45 | **0,00** | 0,90 | 1,5807 | 0,1778 |
+| `ft53` | 53 | 6905 | 6909 | 6993,07 | 43,11 | 0,06 | 1,28 | 2,2167 | 0,1010 |
+| `ftv55` | 56 | 1608 | **1608** | 1628,87 | 15,00 | **0,00** | 1,30 | 1,5435 | 0,3425 |
+| `ftv64` | 65 | 1839 | 1842 | 1863,57 | 9,34 | 0,16 | 1,34 | 2,3790 | 0,0908 |
+| `ft70` | 70 | 38673 | 38741 | 38905,27 | 90,68 | 0,18 | 0,60 | 4,6186 | 0,2859 |
+| `ftv70` | 71 | 1950 | 1963 | 1979,77 | 11,88 | 0,67 | 1,53 | 3,2401 | 0,1478 |
+| `kro124p` | 100 | 36230 | 36433 | 37205,77 | 446,39 | 0,56 | 2,69 | 3,4008 | 0,1813 |
+| `ftv170` | 171 | 2755 | 2906 | 3016,53 | 57,13 | 5,48 | 9,49 | 5,7641 | 0,3302 |
+| `rbg323` | 323 | 1326 | 1347 | 1355,10 | 3,37 | 1,58 | 2,19 | 11,2392 | 0,3275 |
+| `rbg358` | 358 | 1163 | 1188 | 1192,60 | 3,10 | 2,15 | 2,55 | 13,8147 | 0,6955 |
+| `rbg403` | 403 | 2465 | 2468 | 2471,87 | 1,74 | 0,12 | 0,28 | 17,1824 | 0,7104 |
+| `rbg443` | 443 | 2720 | 2723 | 2726,63 | 2,40 | 0,11 | 0,24 | 20,9623 | 1,2466 |
+| **MÉDIA GERAL** | — | — | — | — | — | **0,62** | **1,51** | **4,8426** | — |
 
 ---
 
-### Tabela 2 — Resultados do Método Busca Tabu / TS (30 seeds por instância)
+### Tabela 2 — Resultados da Busca Tabu (`tabu_search.py` — 30 seeds por instância)
 
 | Instância | $n$ | Ótimo ($f^*$) | Melhor | Média | Desv. Padrão | Gap (%) | Gap Médio (%) | Tempo Médio (s) | Desv. Tempo (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `br17` | 17 | 39 | **39** | 39,00 | 0,00 | **0,00** | 0,00 | 0,0007 | 0,0007 |
-| `ftv33` | 34 | 1286 | **1286** | 1311,13 | 27,33 | **0,00** | 1,95 | 0,5215 | 0,2809 |
-| `ftv35` | 36 | 1473 | **1473** | 1479,97 | 9,17 | **0,00** | 0,47 | 0,7038 | 0,2976 |
-| `ftv38` | 39 | 1530 | **1530** | 1543,33 | 12,34 | **0,00** | 0,87 | 0,9422 | 0,2297 |
-| `p43` | 43 | 5620 | 5621 | 5625,93 | 5,25 | 0,02 | 0,11 | 1,1946 | 0,1272 |
-| `ftv44` | 45 | 1613 | **1613** | 1649,80 | 20,86 | **0,00** | 2,28 | 1,2063 | 0,1856 |
-| `ftv47` | 48 | 1776 | **1776** | 1790,90 | 17,03 | **0,00** | 0,84 | 1,1374 | 0,3515 |
-| `ry48p` | 48 | 14422 | **14422** | 14589,23 | 120,08 | **0,00** | 1,16 | 1,3861 | 0,3092 |
-| `ft53` | 53 | 6905 | 6909 | 7043,47 | 117,07 | 0,06 | 2,01 | 1,7195 | 0,1506 |
-| `ftv55` | 56 | 1608 | **1608** | 1647,13 | 26,72 | **0,00** | 2,43 | 1,8844 | 0,2275 |
-| `ftv64` | 65 | 1839 | 1850 | 1875,63 | 20,41 | 0,60 | 1,99 | 1,8248 | 0,0913 |
-| `ft70` | 70 | 38673 | **38673** | 38858,83 | 109,30 | **0,00** | 0,48 | 2,1873 | 0,2811 |
-| `ftv70` | 71 | 1950 | 1959 | 2015,90 | 33,30 | 0,46 | 3,38 | 1,9803 | 0,0906 |
-| `kro124p` | 100 | 36230 | 36787 | 37650,77 | 448,84 | 1,54 | 3,92 | 2,3615 | 0,4714 |
-| `ftv170` | 171 | 2755 | 2872 | 2991,43 | 64,84 | 4,25 | 8,58 | 2,3751 | 0,0946 |
-| `rbg323` | 323 | 1326 | 1347 | 1360,90 | 9,15 | 1,58 | 2,63 | 3,5784 | 0,1178 |
-| `rbg358` | 358 | 1163 | 1184 | 1197,83 | 6,84 | 1,81 | 3,00 | 4,3170 | 0,1358 |
-| `rbg403` | 403 | 2465 | 2468 | 2474,77 | 4,66 | 0,12 | 0,40 | 4,8367 | 0,3131 |
-| `rbg443` | 443 | 2720 | 2725 | 2731,30 | 5,20 | 0,18 | 0,42 | 5,1511 | 0,1541 |
-| **MÉDIA GERAL** | — | — | — | — | — | **0,56** | **1,94** | **2,0689** | — |
+| `br17` | 17 | 39 | **39** | 39,00 | 0,00 | **0,00** | 0,00 | 0,0009 | 0,0008 |
+| `ftv33` | 34 | 1286 | **1286** | 1314,13 | 28,85 | **0,00** | 2,19 | 0,3573 | 0,1955 |
+| `ftv35` | 36 | 1473 | **1473** | 1480,60 | 11,37 | **0,00** | 0,52 | 0,5254 | 0,1915 |
+| `ftv38` | 39 | 1530 | 1532 | 1551,20 | 13,07 | 0,13 | 1,39 | 0,6870 | 0,0543 |
+| `p43` | 43 | 5620 | **5620** | 5625,60 | 4,61 | **0,00** | 0,10 | 0,8993 | 0,1332 |
+| `ftv44` | 45 | 1613 | **1613** | 1648,50 | 19,58 | **0,00** | 2,20 | 0,9166 | 0,1130 |
+| `ftv47` | 48 | 1776 | **1776** | 1788,50 | 13,87 | **0,00** | 0,70 | 0,9099 | 0,2187 |
+| `ry48p` | 48 | 14422 | 14429 | 14588,70 | 83,59 | 0,05 | 1,16 | 0,9603 | 0,0753 |
+| `ft53` | 53 | 6905 | 6909 | 7087,20 | 135,25 | 0,06 | 2,64 | 1,1842 | 0,0742 |
+| `ftv55` | 56 | 1608 | **1608** | 1644,67 | 30,68 | **0,00** | 2,28 | 1,3278 | 0,2009 |
+| `ftv64` | 65 | 1839 | 1850 | 1888,80 | 25,74 | 0,60 | 2,71 | 1,1909 | 0,0856 |
+| `ft70` | 70 | 38673 | 38719 | 38877,37 | 104,71 | 0,12 | 0,53 | 1,3778 | 0,1019 |
+| `ftv70` | 71 | 1950 | 1957 | 2025,07 | 30,75 | 0,36 | 3,85 | 1,2677 | 0,0887 |
+| `kro124p` | 100 | 36230 | 36560 | 37456,07 | 414,49 | 0,91 | 3,38 | 1,3316 | 0,1498 |
+| `ftv170` | 171 | 2755 | 2885 | 3002,60 | 90,53 | 4,72 | 8,99 | 1,5064 | 0,0746 |
+| `rbg323` | 323 | 1326 | 1360 | 1371,67 | 8,35 | 2,56 | 3,44 | 2,3680 | 0,1122 |
+| `rbg358` | 358 | 1163 | 1196 | 1211,80 | 8,79 | 2,84 | 4,20 | 2,8038 | 0,2112 |
+| `rbg403` | 403 | 2465 | 2471 | 2478,70 | 5,83 | 0,24 | 0,56 | 2,9695 | 0,1436 |
+| `rbg443` | 443 | 2720 | 2721 | 2736,00 | 5,35 | 0,04 | 0,59 | 3,1526 | 0,1295 |
+| **MÉDIA GERAL** | — | — | — | — | — | **0,66** | **2,18** | **1,3546** | — |
 
 ---
 
@@ -246,45 +192,39 @@ Os dados brutos consolidados também estão disponíveis em formato tabular CSV 
 
 | Instância | Ótimo | Melhor GRASP (Gap) | Melhor TS (Gap) | Gap Médio GRASP | Gap Médio TS | Tempo GRASP (s) | Tempo TS (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `br17` | 39 | 39 (0,00%) | 39 (0,00%) | **0,00%** | **0,00%** | 0,0024 | **0,0007** |
-| `ftv33` | 1286 | 1286 (0,00%) | 1286 (0,00%) | **0,29%** | 1,95% | **0,2420** | 0,5215 |
-| `ftv35` | 1473 | 1473 (0,00%) | 1473 (0,00%) | 0,67% | **0,47%** | **0,5889** | 0,7038 |
-| `ftv38` | 1530 | 1530 (0,00%) | 1530 (0,00%) | **0,58%** | 0,87% | **0,7098** | 0,9422 |
-| `p43` | 5620 | **5620 (0,00%)** | 5621 (0,02%) | **0,01%** | 0,11% | **0,9449** | 1,1946 |
-| `ftv44` | 1613 | 1613 (0,00%) | 1613 (0,00%) | **1,47%** | 2,28% | **1,0733** | 1,2063 |
-| `ftv47` | 1776 | 1776 (0,00%) | 1776 (0,00%) | **0,19%** | 0,84% | **1,0912** | 1,1374 |
-| `ry48p` | 14422 | 14422 (0,00%) | 14422 (0,00%) | **0,98%** | 1,16% | 1,4504 | **1,3861** |
-| `ft53` | 6905 | 6915 (0,14%) | **6909 (0,06%)** | **1,10%** | 2,01% | 2,9386 | **1,7195** |
-| `ftv55` | 1608 | 1608 (0,00%) | 1608 (0,00%) | **1,46%** | 2,43% | 2,0571 | **1,8844** |
-| `ftv64` | 1839 | 1850 (0,60%) | 1850 (0,60%) | **1,50%** | 1,99% | 3,0264 | **1,8248** |
-| `ft70` | 38673 | 38721 (0,12%) | **38673 (0,00%)** | 0,68% | **0,48%** | 5,6273 | **2,1873** |
-| `ftv70` | 1950 | 1968 (0,92%) | **1959 (0,46%)** | **1,81%** | 3,38% | 3,7991 | **1,9803** |
-| `kro124p` | 36230 | **36456 (0,62%)** | 36787 (1,54%) | **2,20%** | 3,92% | 4,0959 | **2,3615** |
-| `ftv170` | 2755 | **2831 (2,76%)** | 2872 (4,25%) | **7,41%** | 8,58% | 7,0652 | **2,3751** |
-| `rbg323` | 1326 | **1333 (0,53%)** | 1347 (1,58%) | **1,12%** | 2,63% | 17,7262 | **3,5784** |
-| `rbg358` | 1163 | **1173 (0,86%)** | 1184 (1,81%) | **1,57%** | 3,00% | 21,0088 | **4,3170** |
-| `rbg403` | 2465 | **2466 (0,04%)** | 2468 (0,12%) | **0,15%** | 0,40% | 18,7104 | **4,8367** |
-| `rbg443` | 2720 | **2720 (0,00%)** | 2725 (0,18%) | **0,13%** | 0,42% | 22,0676 | **5,1511** |
-| **MÉDIA GERAL** | — | **Gap 0,35%** | **Gap 0,56%** | **1,23%** | **1,94%** | 6,0119 | **2,0689** |
+| `br17` | 39 | 39 (0,00%) | 39 (0,00%) | **0,00%** | **0,00%** | 0,0021 | **0,0009** |
+| `ftv33` | 1286 | 1286 (0,00%) | 1286 (0,00%) | **1,03%** | 2,19% | **0,3430** | 0,3573 |
+| `ftv35` | 1473 | 1473 (0,00%) | 1473 (0,00%) | **0,50%** | 0,52% | **0,4938** | 0,5254 |
+| `ftv38` | 1530 | **1530 (0,00%)** | 1532 (0,13%) | **0,76%** | 1,39% | **0,6036** | 0,6870 |
+| `p43` | 5620 | 5620 (0,00%) | 5620 (0,00%) | **0,02%** | 0,10% | **0,8583** | 0,8993 |
+| `ftv44` | 1613 | 1623 (0,62%) | **1613 (0,00%)** | **1,72%** | 2,20% | 0,9480 | **0,9166** |
+| `ftv47` | 1776 | 1776 (0,00%) | 1776 (0,00%) | **0,19%** | 0,70% | **0,8187** | 0,9099 |
+| `ry48p` | 14422 | **14422 (0,00%)** | 14429 (0,05%) | **0,90%** | 1,16% | 1,5807 | **0,9603** |
+| `ft53` | 6905 | 6909 (0,06%) | 6909 (0,06%) | **1,28%** | 2,64% | 2,2167 | **1,1842** |
+| `ftv55` | 1608 | 1608 (0,00%) | 1608 (0,00%) | **1,30%** | 2,28% | 1,5435 | **1,3278** |
+| `ftv64` | 1839 | **1842 (0,16%)** | 1850 (0,60%) | **1,34%** | 2,71% | 2,3790 | **1,1909** |
+| `ft70` | 38673 | 38741 (0,18%) | **38719 (0,12%)** | 0,60% | **0,53%** | 4,6186 | **1,3778** |
+| `ftv70` | 1950 | 1963 (0,67%) | **1957 (0,36%)** | **1,53%** | 3,85% | 3,2401 | **1,2677** |
+| `kro124p` | 36230 | **36433 (0,56%)** | 36560 (0,91%) | **2,69%** | 3,38% | 3,4008 | **1,3316** |
+| `ftv170` | 2755 | 2906 (5,48%) | **2885 (4,72%)** | 9,49% | **8,99%** | 5,7641 | **1,5064** |
+| `rbg323` | 1326 | **1347 (1,58%)** | 1360 (2,56%) | **2,19%** | 3,44% | 11,2392 | **2,3680** |
+| `rbg358` | 1163 | **1188 (2,15%)** | 1196 (2,84%) | **2,55%** | 4,20% | 13,8147 | **2,8038** |
+| `rbg403` | 2465 | **2468 (0,12%)** | 2471 (0,24%) | **0,28%** | 0,56% | 17,1824 | **2,9695** |
+| `rbg443` | 2720 | 2723 (0,11%) | **2721 (0,04%)** | **0,24%** | 0,59% | 20,9623 | **3,1526** |
+| **MÉDIA GERAL** | — | **Gap 0,62%** | **Gap 0,66%** | **1,51%** | **2,18%** | 4,8426 | **1,3546** |
 
 ---
 
 ## 6. Análise Comparativa Crítica
 
-1. **Qualidade das Soluções e Proximidade do Ótimo:**
-   - O **GRASP** alcançou **Gap médio do melhor de 0,35%** e **Gap médio geral de 1,23%** nas 30 seeds, atingindo o **ótimo global exato (0,00%) em 10 das 19 instâncias**, incluindo a maior instância da coleção (`rbg443`, $n = 443$, custo `2720`) e a notoriamente difícil `p43` (`5620`, com desvio padrão de apenas `0,48`).
-   - A **Busca Tabu (TS)** obteve **Gap médio do melhor de 0,56%** e **Gap médio geral de 1,94%**, alcançando o **ótimo global exato em 9 das 19 instâncias** e **superando o GRASP** em instâncias fortemente assimétricas de médio porte como `ft70` (atingindo o ótimo exato `38673`, além de média inferior `38858,83` vs. `38934,23`), `ft53` (`6909` vs. `6915`), `ftv70` (`1959` vs. `1968`) e na média de `ftv35` (`1479,97` vs. `1482,90`).
-
-2. **Estabilidade (Desvio Padrão):**
-   - O **GRASP** exibiu desvios padrões consistentemente menores em quase todas as instâncias (ex.: `p43`: `0,48` vs. `5,25`; `rbg443`: `2,03` vs. `5,20`; `kro124p`: `286,77` vs. `448,84`), reflexo da natureza *multi-start* que reinicia a busca a partir de múltiplas soluções diversificadas por seed.
-   - Na **Busca Tabu**, a maior dispersão decorre da dependência da trajetória única a partir da cidade inicial sorteada pela seed, compensada pela capacidade de atravessar vales de piora local (o que explica suas vitórias no melhor custo em `ft53`, `ft70` e `ftv70`).
-
-3. **Compromisso Qualidade × Tempo Computacional (*Trade-off*):**
-   - A **Busca Tabu** foi em média **2,9× mais rápida** que o GRASP (`2,07 s` contra `6,01 s` por execução), chegando a ser **4,3× mais rápida** nas grandes instâncias `rbg323`–`rbg443` (`~4–5 s` contra `~18–22 s`), mantendo gaps inferiores a **0,20%** em `rbg403` e `rbg443`.
-   - Em cenários de tomada de decisão com orçamento de tempo restrito (tempo real ou grande volume de cenários), a **Busca Tabu** mostra excelente eficiência; quando a prioridade é máxima qualidade média e baixa variabilidade, o **GRASP com VND direcionado** apresenta vantagem estatística clara.
-
-4. **Instância mais desafiadora (`ftv170`):**
-   - Ambas as estratégias registraram seus maiores gaps na instância `ftv170` ($n = 171$: GRASP `2,76%` melhor / `7,41%` médio; TS `4,25%` melhor / `8,58%` médio), devido à forte presença de arcos assimétricos de penalidade (`100000000`) combinada a múltiplos subciclos locais de baixo custo, onde técnicas híbridas (como *Path Relinking* no GRASP ou *Lin–Kernighan* direcionado) constituem extensões naturais para trabalhos futuros.
+1. **Qualidade e Consistência (Estabilidade entre Seeds):**
+   - O **GRASP** alcançou **Gap médio de 1,51%** (contra **2,18%** da Busca Tabu), **Gap médio do melhor de 0,62%** e **menor desvio padrão** em quase todas as instâncias (ex.: `p43`: `0,75` vs. `4,61`; `rbg443`: `2,40` vs. `5,35`). Isso decorre do caráter *multi-start*, que testa dezenas de bacias de atração distintas por seed.
+2. **Velocidade e Capacidade de Escape de Ótimos Locais:**
+   - A **Busca Tabu (TS)** foi em média **3,6× mais rápida** que o GRASP (**1,35 s** vs. **4,84 s** por execução), chegando a ser **6,6× mais rápida** na maior instância (`rbg443`: `3,15 s` vs. `20,96 s`).
+   - Mesmo muito mais rápida, a Busca Tabu **superou o GRASP no melhor custo** em **5 instâncias desafiadoras**: `ftv44` (atingindo o ótimo exato `1613`), `ft70` (`38719`, com menor média também), `ftv70` (`1957`), `ftv170` (`2885`, menor melhor e menor média) e `rbg443` (`2721`, apenas 1 unidade acima do ótimo global `2720` — gap de `0,04%`).
+3. **Conclusão para Tomada de Decisão:**
+   - **GRASP** é preferível quando se prioriza **alta consistência média e baixa variabilidade** entre execuções.
+   - **Busca Tabu (TS)** oferece excelente relação **qualidade × tempo**, sendo especialmente competitiva em problemas grandes ou cenários com restrição severa de tempo computacional.
 
 ---
 
@@ -292,19 +232,15 @@ Os dados brutos consolidados também estão disponíveis em formato tabular CSV 
 
 ```text
 grasp_ts/
-├── README.md                           # Documentação acadêmica completa e resultados
+├── README.md                           # Documentação acadêmica, roteiro didático e resultados
+├── grasp.py                            # Estratégia 1: Algoritmo GRASP (sucinto e comentado)
+├── tabu_search.py                      # Estratégia 2: Algoritmo Busca Tabu / TS (sucinto e comentado)
 ├── assets/                             # Identidade visual institucional (UFCI/RJ e PPGES)
 │   ├── logo-ufcirj.png                 # Logo oficial da UFCI/RJ
 │   └── logo-ppges.png                  # Logo oficial do PPGES
-├── grasp_tsplib.py                     # Implementação completa da meta-heurística GRASP
-├── tabu_search_tsplib.py               # Implementação completa da meta-heurística Busca Tabu (TS)
 ├── ALL_atsp.tar                        # Pacote original oficial de instâncias ATSP (TSPLIB 95)
 ├── Documentation.pdf                   # Documentação oficial da TSPLIB 95 (Gerhard Reinelt)
-├── instancias_atsp/                    # 19 arquivos .atsp descompactados prontos para execução
-│   ├── br17.atsp
-│   ├── ft53.atsp
-│   ├── ...
-│   └── ry48p.atsp
+├── instancias_atsp/                    # 19 arquivos .atsp descompactados prontos para uso
 ├── resultados_grasp.csv                # Estatísticas das 30 seeds do GRASP por instância
 ├── resultados_ts.csv                   # Estatísticas das 30 seeds da Busca Tabu por instância
 ├── resultados_comparativo_grasp_ts.csv # Tabela comparativa unificada GRASP × TS
@@ -313,51 +249,47 @@ grasp_ts/
 
 ---
 
-## 8. Como Executar o Código (Guia Prático)
+## 8. Como Executar o Código
 
 ### Pré-requisitos
-- **Python 3.10 ou superior** (não é necessária a instalação de nenhuma biblioteca externa — apenas a biblioteca padrão do Python é utilizada).
+- **Python 3.10 ou superior** (zero dependências externas — usa apenas a biblioteca padrão).
 
-### Passo 1 — Clonar o repositório
+### 1) Clonar o repositório
 ```bash
 git clone https://github.com/lincon-ac/grasp_ts.git
 cd grasp_ts
 ```
 
-### Passo 2 — Executar o experimento completo (19 instâncias × 30 seeds)
-
-Para reproduzir integralmente as tabelas do relatório (usando processamento paralelo com `--workers 6`; ajuste o número de *workers* conforme os núcleos da sua máquina ou use `--workers 1` para execução sequencial):
-
+### 2) Execução rápida de uma instância (ideal para demonstração ao vivo na apresentação)
 ```bash
-# Estratégia 1: GRASP (gera tabela no terminal + arquivo CSV)
-python grasp_tsplib.py --pasta instancias_atsp --seeds 30 --workers 6 --csv resultados_grasp.csv
+# GRASP em p43 (seed 1)
+python grasp.py instancias_atsp/p43.atsp --seed 1
 
-# Estratégia 2: Busca Tabu / TS (gera tabela no terminal + arquivo CSV)
-python tabu_search_tsplib.py --pasta instancias_atsp --seeds 30 --workers 6 --csv resultados_ts.csv
+# Busca Tabu em rbg443 (seed 1)
+python tabu_search.py instancias_atsp/rbg443.atsp --seed 1
 ```
 
-### Passo 3 — Executar uma única instância (para demonstração rápida ou depuração)
-
+### 3) Reproduzir o experimento completo (19 instâncias × 30 seeds)
 ```bash
-# Exemplo com GRASP na instância p43 (seed 1, 50 iterações, alfa = 0.25)
-python grasp_tsplib.py instancias_atsp/p43.atsp --iter 50 --alfa 0.25 --seed 1
+# Estratégia 1: GRASP
+python grasp.py --pasta instancias_atsp --seeds 30 --workers 6 --csv resultados_grasp.csv
 
-# Exemplo com Busca Tabu na instância ft70 (seed 1, 350 iterações)
-python tabu_search_tsplib.py instancias_atsp/ft70.atsp --iter 350 --seed 1
+# Estratégia 2: Busca Tabu (TS)
+python tabu_search.py --pasta instancias_atsp --seeds 30 --workers 6 --csv resultados_ts.csv
 ```
 
-### Parâmetros de Linha de Comando Disponíveis
+### Parâmetros Disponíveis
 
-| Script | Parâmetro | Descrição | Padrão |
+| Parâmetro | Arquivo | Descrição | Padrão |
 | :--- | :--- | :--- | :--- |
-| Ambos | `arquivo` | Caminho de uma instância `.atsp` (ou `.atsp.gz`) única | Opcional |
-| Ambos | `--pasta` | Pasta contendo arquivos `.atsp` para bateria em lote | — |
-| Ambos | `--seeds` | Quantidade de sementes independentes (`1..seeds`) | `30` |
-| Ambos | `--iter` | Número de iterações por execução | Automático por $n$ |
-| Ambos | `--workers` | Número de processos paralelos no modo `--pasta` | `1` |
-| Ambos | `--csv` | Caminho do arquivo CSV para salvar as métricas | Opcional |
-| `grasp_tsplib.py` | `--alfa` | Parâmetro $\alpha \in [0, 1]$ de controle da RCL | `0.25` |
-| `tabu_search_tsplib.py` | `--tenure` | Tempo base de permanência na Lista Tabu | Automático por $n$ |
+| `arquivo` | Ambos | Caminho de um arquivo `.atsp` (ou `.atsp.gz`) individual | Opcional |
+| `--pasta` | Ambos | Pasta com arquivos `.atsp` para bateria completa | — |
+| `--seeds` | Ambos | Quantidade de seeds independentes (`1..seeds`) | `30` |
+| `--iter` | Ambos | Número de iterações por execução | Automático por $n$ |
+| `--workers` | Ambos | Processos paralelos no modo `--pasta` (`1` = sequencial) | `1` |
+| `--csv` | Ambos | Caminho do arquivo CSV de saída | Opcional |
+| `--alfa` | `grasp.py` | Parâmetro $\alpha \in [0, 1]$ da Lista Restrita de Candidatos (RCL) | `0.25` |
+| `--tenure` | `tabu_search.py` | Tempo base de permanência na Lista Tabu | Automático por $n$ |
 
 ---
 

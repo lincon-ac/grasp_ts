@@ -325,11 +325,6 @@ python tabu_search_tsplib.py instancias_atsp/ft70.atsp --iter 350 --seed 1
 
 ---
 
-## 9. Referências Bibliográficas
+## 9. Referências
 
 - **REINELT, G.** *TSPLIB 95*. Institut für Angewandte Mathematik, Universität Heidelberg, 1995. Disponível em: <https://comopt.ifi.uni-heidelberg.de/software/TSPLIB95/>.
-- **FEO, T. A.; RESENDE, M. G. C.** Greedy Randomized Adaptive Search Procedures. *Journal of Global Optimization*, v. 6, n. 2, p. 109–133, 1995.
-- **GLOVER, F.** Tabu Search — Part I. *ORSA Journal on Computing*, v. 1, n. 3, p. 190–206, 1989.
-- **GLOVER, F.** Tabu Search — Part II. *ORSA Journal on Computing*, v. 2, n. 1, p. 4–32, 1990.
-- **TAILLARD, É.** Robust Taboo Search for the Quadratic Assignment Problem. *Parallel Computing*, v. 17, n. 4–5, p. 443–455, 1991.
-- **KANELLAKIS, P. C.; PAPADIMITRIOU, C. H.** Local Search for the Asymmetric Traveling Salesman Problem. *Operations Research*, v. 28, n. 5, p. 1086–1099, 1980.

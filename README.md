@@ -229,6 +229,10 @@ Os resultados completos também estão exportados em CSV na raiz do repositório
 
 ## 6. Análise Comparativa Crítica
 
+<p align="center">
+  <img src="assets/infografico-grasp-vs-ts.jpg" alt="Infográfico comparativo GRASP vs. Busca Tabu no ATSP" width="440" />
+</p>
+
 1. **Qualidade e Consistência (Estabilidade entre Seeds):**
    - O **GRASP** alcançou **Gap médio de 1,51%** (contra **2,18%** da Busca Tabu), **Gap médio do melhor de 0,62%** e **menor desvio padrão** em quase todas as instâncias (ex.: `p43`: `0,75` vs. `4,61`; `rbg443`: `2,40` vs. `5,35`). Isso decorre do caráter *multi-start*, que testa dezenas de bacias de atração distintas por seed.
 2. **Velocidade e Capacidade de Escape de Ótimos Locais:**
@@ -247,9 +251,10 @@ grasp_ts/
 ├── README.md                           # Documentação acadêmica, roteiro didático e resultados
 ├── grasp.py                            # Estratégia 1: Algoritmo GRASP (sucinto e comentado)
 ├── tabu_search.py                      # Estratégia 2: Algoritmo Busca Tabu / TS (sucinto e comentado)
-├── assets/                             # Identidade visual institucional (UFCI/RJ e PPGES)
+├── assets/                             # Identidade visual institucional e infográfico comparativo
 │   ├── logo-ufcirj.png                 # Logo oficial da UFCI/RJ
-│   └── logo-ppges.png                  # Logo oficial do PPGES
+│   ├── logo-ppges.png                  # Logo oficial do PPGES
+│   └── infografico-grasp-vs-ts.jpg     # Síntese visual GRASP vs. Busca Tabu no ATSP
 ├── ALL_atsp.tar                        # Pacote original oficial de instâncias ATSP (TSPLIB 95)
 ├── Documentation.pdf                   # Documentação oficial da TSPLIB 95 (Gerhard Reinelt)
 ├── instancias_atsp/                    # 19 arquivos .atsp descompactados prontos para uso
